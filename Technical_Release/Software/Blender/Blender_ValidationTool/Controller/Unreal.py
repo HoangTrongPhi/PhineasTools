@@ -280,24 +280,30 @@ class VALIDATION_OT_prepare_unreal(bpy.types.Operator):
 # Export
 # ---------------------------------------------------------------------------
 def _write_image(img, path, flip_green):
-    """Ghi image ra PNG (kể cả image packed trong GLB). Trả True nếu OK."""
-    if img.size[0] == 0 or img.size[1] == 0:
+    """Ghi image ra PNG (kể cả image packed / JPEG trong GLB). Trả True nếu OK.
+
+    Không dùng img.copy().save(): Blender giữ nguyên định dạng gốc (JPEG)
+    dù đổi file_format. Thay vào đó tạo image mới rồi copy pixel sang.
+    """
+    import numpy as np
+    w, h = img.size[0], img.size[1]
+    if w == 0 or h == 0:
         return False
-    tmp = img.copy()
+    px = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    if flip_green:
+        px[1::4] = 1.0 - px[1::4]
+    out = bpy.data.images.new("__ue_export_tmp", w, h, alpha=True)
     try:
-        if flip_green:
-            import numpy as np
-            px = np.empty(len(tmp.pixels), dtype=np.float32)
-            tmp.pixels.foreach_get(px)
-            px[1::4] = 1.0 - px[1::4]
-            tmp.pixels.foreach_set(px)
-            tmp.update()
-        tmp.filepath_raw = path
-        tmp.file_format = 'PNG'
-        tmp.save()
+        # Đặt color space TRƯỚC khi ghi pixel, nếu không Blender xoá buffer.
+        out.colorspace_settings.name = img.colorspace_settings.name
+        out.pixels.foreach_set(px)
+        out.filepath_raw = path
+        out.file_format = 'PNG'
+        out.save()
         return True
     finally:
-        bpy.data.images.remove(tmp)
+        bpy.data.images.remove(out)
 
 
 class VALIDATION_OT_export_unreal(bpy.types.Operator):

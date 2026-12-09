@@ -305,6 +305,12 @@ def make_ai_like_asset():
     obj.rotation_euler = (1.5708, 0, 0)            # glTF Y-up
     obj.scale = (1.7, 1.7, 1.7)
     bc = bpy.data.images.new("Image_0", 1000, 1000)
+    bc.generated_color = (0.8, 0.2, 0.1, 1.0)
+    jpg = os.path.join(tempfile.mkdtemp(), "Material_0_baseColor.jpeg")
+    bc.filepath_raw = jpg
+    bc.file_format = 'JPEG'
+    bc.save()
+    bc = bpy.data.images.load(jpg)      # giống texture JPEG của GLB/Sketchfab
     bc.pack()
     nrm = bpy.data.images.new("Image_1", 512, 512)
     nrm.generated_color = (0.5, 0.25, 1.0, 1.0)
@@ -328,6 +334,7 @@ class TestUnrealPipeline(Base):
 
     def test_ai_asset_end_to_end(self):
         obj = make_ai_like_asset()
+        bc_red = bpy.data.images["Material_0_baseColor.jpeg"].pixels[0]
         bpy.ops.validation.preset_unreal()
         before = self.run_all()
         for key in ("geo_overlapvertex", "geo_loose", "scn_frozen", "scn_pivot",
@@ -355,8 +362,14 @@ class TestUnrealPipeline(Base):
         self.assertEqual(len(texs), 2, texs)
         self.assertTrue(any(t.endswith("_N.png") for t in texs), texs)
         self.assertTrue(any(t.endswith("_BC.png") for t in texs), texs)
+        for t in texs:
+            with open(os.path.join(out, "Textures", t), "rb") as f:
+                self.assertEqual(f.read(8), b"\x89PNG\r\n\x1a\n", t)
         n = bpy.data.images.load(os.path.join(out, "Textures", [t for t in texs if t.endswith("_N.png")][0]))
         self.assertAlmostEqual(n.pixels[1], 0.75, places=1)   # G đã lật: 1-0.25
+        b = bpy.data.images.load(os.path.join(out, "Textures", [t for t in texs if t.endswith("_BC.png")][0]))
+        self.assertEqual(tuple(b.size), (1000, 1000))
+        self.assertAlmostEqual(b.pixels[0], bc_red, places=1)
 
     def test_run_single_every_check(self):
         make_ai_like_asset()
