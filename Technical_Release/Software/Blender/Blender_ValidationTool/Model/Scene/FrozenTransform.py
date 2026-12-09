@@ -105,6 +105,11 @@ def check_object(obj):
         issues.append("rotation")
     if not _is_one(obj.scale):
         issues.append("scale")
+    # Asset import từ GLB/Sketchfab hay nằm dưới các Empty cha có transform
+    # (vd xoay trục Y-up). Local transform sạch nhưng world thì không ->
+    # Unreal nhận mesh lệch. Báo khi object còn parent.
+    if obj.parent is not None:
+        issues.append(f"parented to '{obj.parent.name}'")
     return issues
 
 

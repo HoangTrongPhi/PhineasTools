@@ -75,6 +75,15 @@ def texture_suffix(node):
                 return "E"
             if sock == "Alpha":
                 return "A"
+    # Không đoán được qua node (vd material unlit của glTF) -> đoán theo tên
+    # file do Meshy/Tripo/Sketchfab đặt.
+    name = (node.image.name if node.image else "").lower()
+    for hint, suffix in (("basecolor", "BC"), ("base_color", "BC"), ("albedo", "BC"),
+                         ("diffuse", "BC"), ("normal", "N"), ("metallicroughness", "ORM"),
+                         ("orm", "ORM"), ("roughness", "R"), ("metal", "M"),
+                         ("emissive", "E"), ("emission", "E"), ("occlusion", "AO")):
+        if hint in name:
+            return suffix
     return "D"
 
 
@@ -112,6 +121,13 @@ class VALIDATION_OT_prepare_unreal(bpy.types.Operator):
                       "sửa normal, apply transform, pivot về đáy, đổi tên theo chuẩn UE")
     bl_options = {'REGISTER', 'UNDO'}
 
+    join_meshes: bpy.props.BoolProperty(
+        name="Join Selected Into One Mesh", default=False,
+        description="Gộp các mesh đang chọn thành 1 static mesh (asset AI/Sketchfab "
+                    "hay bị tách nhiều mảnh)")
+    unparent: bpy.props.BoolProperty(
+        name="Clear Parent (Keep Transform)", default=True,
+        description="Bỏ các Empty cha (vd Sketchfab_model) nhưng giữ vị trí")
     apply_modifiers: bpy.props.BoolProperty(name="Apply Modifiers", default=True)
     merge_distance: bpy.props.FloatProperty(
         name="Merge Distance", default=0.0001, min=0.0, precision=5,
@@ -141,6 +157,23 @@ class VALIDATION_OT_prepare_unreal(bpy.types.Operator):
         meshes = [o for o in context.selected_objects if is_mesh(o)]
         if context.mode != 'OBJECT':
             bpy.ops.object.mode_set(mode='OBJECT')
+
+        if self.unparent:
+            bpy.ops.object.select_all(action='DESELECT')
+            for obj in meshes:
+                obj.select_set(True)
+            context.view_layer.objects.active = meshes[0]
+            bpy.ops.object.parent_clear(type='CLEAR_KEEP_TRANSFORM')
+
+        if self.join_meshes and len(meshes) > 1:
+            bpy.ops.object.select_all(action='DESELECT')
+            for obj in meshes:
+                obj.select_set(True)
+            context.view_layer.objects.active = meshes[0]
+            # Bake transform trước khi join để mảnh nào cũng đúng vị trí.
+            bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+            bpy.ops.object.join()
+            meshes = [context.view_layer.objects.active]
 
         for i, obj in enumerate(meshes):
             self._index = i if len(meshes) > 1 else None

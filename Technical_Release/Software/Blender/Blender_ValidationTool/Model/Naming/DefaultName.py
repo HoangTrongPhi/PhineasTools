@@ -15,7 +15,7 @@ from .._util import is_mesh, select_objects
 
 DEFAULT_RE = re.compile(
     r"^(?:SM_|M_|MI_)?(cube|sphere|plane|cylinder|cone|torus|icosphere|suzanne|"
-    r"mesh|object|geometry|geom|node|model|default|material|mat|untitled|"
+    r"mesh|object|geometry|geom|node|model|default|defaultmaterial|material|mat|untitled|"
     r"scene|root|tripo|meshy|rodin|hunyuan|world)"
     r"(?:[._ -]?\d+)?$",
     re.IGNORECASE,

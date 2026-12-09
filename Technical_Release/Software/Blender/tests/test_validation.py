@@ -264,6 +264,17 @@ class TestSceneAndNaming(Base):
         self.assertEqual(check("name_default", obj), [])
         self.assertEqual(check("name_convention", obj), [])
 
+    def test_frozen_flags_parent(self):
+        parent = bpy.data.objects.new("Sketchfab_model", None)
+        bpy.context.scene.collection.objects.link(parent)
+        obj = cube("SM_Child")
+        obj.parent = parent
+        self.assertTrue(any("parented" in i for i in check("scn_frozen", obj)))
+
+    def test_default_material_name(self):
+        obj = cube(name="defaultMaterial")
+        self.assertTrue(check("name_default", obj))
+
     def test_frozen_clean_keeps_selection(self):
         a = cube("SM_A")
         b = cube("SM_B")
@@ -365,6 +376,31 @@ class TestUnrealPipeline(Base):
             self.assertNotEqual(getattr(props, f"stt_{key}"), "warning", key)
         bpy.ops.validation.refresh()
         self.assertEqual(props.stt_geo_loose, "none")
+
+    def test_prepare_join_and_unparent(self):
+        # Kiểu file Sketchfab/glTF: 2 mảnh mesh dưới Empty cha có xoay trục.
+        root = bpy.data.objects.new("Sketchfab_model", None)
+        bpy.context.scene.collection.objects.link(root)
+        root.rotation_euler = (1.5708, 0, 0)
+        a = cube("defaultMaterial")
+        b = cube("defaultMaterial.001")
+        b.location = (0, 0, 2)
+        for o in (a, b):
+            o.parent = root
+            add_material(o, "Material_0")
+        bpy.ops.object.select_all(action='DESELECT')
+        a.select_set(True)
+        b.select_set(True)
+        bpy.context.view_layer.objects.active = a
+        bpy.ops.validation.prepare_unreal(asset_name="Girl", join_meshes=True)
+        meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
+        self.assertEqual(len(meshes), 1)
+        obj = meshes[0]
+        self.assertEqual(obj.name, "SM_Girl")
+        self.assertIsNone(obj.parent)
+        self.assertEqual(check("scn_frozen", obj), [])
+        self.assertEqual(check("scn_pivot", obj), [])
+        self.assertAlmostEqual(obj.dimensions.y, 3.0, places=3)   # xoay 90° quanh X: Z cũ -> Y
 
     def test_run_all_hidden_scans_scene(self):
         a = cube("SM_A")
