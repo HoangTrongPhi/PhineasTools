@@ -16,6 +16,15 @@ Hỗ trợ Blender **4.2 LTS trở lên** (đã test trên 4.2 LTS và 5.3).
 
 Khi cài bản mới, bạn chỉ cần Install from Disk lại và Blender sẽ tự ghi đè bản cũ.
 
+## Sửa code trực tiếp (dành cho dev)
+
+Dùng `Mirror_To_Blender.bat` nằm cùng thư mục với README này. File sẽ tự tìm mọi version Blender trong `%APPDATA%\Blender Foundation\Blender\` và đưa code vào `extensions\user_default\phineastools_validation`.
+
+- `Mirror_To_Blender.bat link` (**khuyên dùng khi sửa code**): tạo junction để Blender đọc thẳng code trong repo. Sửa file xong, trong Blender mở **Validation Tools > Settings > Reload Add-on Code** là code mới được nạp, không cần chạy lại file `.bat`.
+- `Mirror_To_Blender.bat` (không tham số): copy bằng `robocopy /MIR` giống `Install_PhineasTools.bat`. Mỗi lần sửa code cần chạy lại file này rồi bấm **Reload Add-on Code**.
+
+Lần đầu, vào **Edit > Preferences > Add-ons** và bật **PhineasTools Validation**. Lệnh F3 > Reload Scripts của Blender không nạp lại các file trong `Model/` và `Controller/`, nên hãy dùng nút **Reload Add-on Code**.
+
 ## Quy trình cho asset AI vào Unreal
 
 1. Import file GLB hoặc FBX từ Meshy/Tripo rồi chọn mesh.

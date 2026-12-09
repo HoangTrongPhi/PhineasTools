@@ -10,7 +10,6 @@ bl_info = {
 }
 
 import sys
-import importlib
 
 import bpy
 
@@ -19,18 +18,6 @@ from . import Config, Status, Properties
 from .Controller import (
     Refresh, RunAll, RunSingle, UnhideHidden, ApplyHistory, Unreal,
 )
-
-# Dev hot-reload: khi bật, mỗi lần reload add-on (F3 > Reload Scripts) sẽ
-# nạp lại toàn bộ module con. Model phải reload TRƯỚC Config vì Config bind
-# hàm vào dispatch table. Để False khi phát hành.
-DEV_MODE = False
-if DEV_MODE:
-    _pkg = __name__
-    for _name in sorted(n for n in list(sys.modules) if n.startswith(_pkg + ".Model")):
-        importlib.reload(sys.modules[_name])
-    for _m in (Config, Status, Properties, UnhideHidden, ApplyHistory,
-               Refresh, RunAll, RunSingle, Unreal):
-        importlib.reload(_m)
 
 
 # =========================================================
@@ -103,6 +90,37 @@ class VALIDATION_PT_settings(bpy.types.Panel):
                      "min_size_m", "max_size_m",
                      "prefix_mesh", "prefix_material", "prefix_texture"):
             col.prop(props, name)
+        layout.separator()
+        layout.operator("validation.reload_addon", icon='FILE_REFRESH')
+
+
+def reload_addon_code():
+    """Tắt add-on, xoá mọi module của package khỏi sys.modules rồi bật lại.
+
+    F3 > Reload Scripts chỉ reload khi __init__.py đổi và không nạp lại
+    module con (Model/Controller), nên sửa code ở đó sẽ không có tác dụng.
+    """
+    import addon_utils
+    pkg = __name__
+    addon_utils.disable(pkg, default_set=False)
+    for name in [n for n in sys.modules if n == pkg or n.startswith(pkg + ".")]:
+        del sys.modules[name]
+    addon_utils.enable(pkg, default_set=False)
+    print(f"[PhineasTools] Reloaded {pkg}")
+    return None
+
+
+class VALIDATION_OT_reload_addon(bpy.types.Operator):
+    """Nạp lại toàn bộ code add-on từ ổ đĩa (dùng khi đang sửa code)"""
+    bl_idname = "validation.reload_addon"
+    bl_label = "Reload Add-on Code"
+
+    def execute(self, context):
+        # Chạy qua timer để operator này kết thúc trước khi class của nó
+        # bị unregister.
+        bpy.app.timers.register(reload_addon_code, first_interval=0.01)
+        self.report({'INFO'}, "Reloading add-on code...")
+        return {'FINISHED'}
 
 
 _PANELS = (VALIDATION_PT_panel, VALIDATION_PT_unreal, VALIDATION_PT_settings)
@@ -113,6 +131,7 @@ _MODULES = (Status, Properties, UnhideHidden, ApplyHistory, Refresh,
 def register():
     for m in _MODULES:
         m.register()
+    bpy.utils.register_class(VALIDATION_OT_reload_addon)
     for p in _PANELS:
         bpy.utils.register_class(p)
 
@@ -120,6 +139,7 @@ def register():
 def unregister():
     for p in reversed(_PANELS):
         bpy.utils.unregister_class(p)
+    bpy.utils.unregister_class(VALIDATION_OT_reload_addon)
     for m in reversed(_MODULES):
         m.unregister()
 
