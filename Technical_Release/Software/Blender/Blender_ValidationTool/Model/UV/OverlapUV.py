@@ -239,46 +239,85 @@ def check_object(obj):
         if len(islands) < 2:
             return []
 
-        # Tessellate + cache AABB cho từng island.
-        island_data = []
-        for faces in islands:
-            tris = []
-            xs, ys = [], []
+        # Tessellate toàn bộ face, gắn mỗi tam giác với island của nó.
+        face_island = {}
+        for ii, faces in enumerate(islands):
             for fi in faces:
-                f = bm.faces[fi]
-                for tri in _face_uv_triangles(f, uv_layer):
-                    tris.append(tri)
-                    for v in tri:
-                        xs.append(v.x)
-                        ys.append(v.y)
-            if tris:
-                island_data.append((faces, tris, (min(xs), min(ys), max(xs), max(ys))))
+                face_island[fi] = ii
 
-        # So sánh pairwise với AABB rejection.
+        tris = []      # (island_idx, tri, (x0, y0, x1, y1))
+        for f in bm.faces:
+            ii = face_island[f.index]
+            for tri in _face_uv_triangles(f, uv_layer):
+                xs = (tri[0].x, tri[1].x, tri[2].x)
+                ys = (tri[0].y, tri[1].y, tri[2].y)
+                tris.append((ii, tri, (min(xs), min(ys), max(xs), max(ys))))
+        if not tris:
+            return []
+
+        # Broad phase: spatial hash trong UV space. Asset AI có hàng nghìn
+        # island và hàng trăm nghìn tam giác -> so từng cặp island (O(N^2))
+        # quá chậm. Mỗi tam giác chỉ so với tam giác thuộc island KHÁC nằm
+        # chung ô lưới. Kích thước ô bám theo kích thước tam giác trung vị
+        # để mỗi tam giác chỉ rơi vào vài ô, kể cả khi UV chồng hết lên nhau.
+        gx0 = min(t[2][0] for t in tris)
+        gy0 = min(t[2][1] for t in tris)
+        gx1 = max(t[2][2] for t in tris)
+        gy1 = max(t[2][3] for t in tris)
+        widths = sorted(t[2][2] - t[2][0] for t in tris)
+        heights = sorted(t[2][3] - t[2][1] for t in tris)
+        cw = max(widths[len(widths) // 2] * 2.0, (gx1 - gx0) / 1024.0, 1e-9)
+        ch = max(heights[len(heights) // 2] * 2.0, (gy1 - gy0) / 1024.0, 1e-9)
+        MAX_CELLS = 256   # tam giác phủ quá nhiều ô -> xử lý riêng
+
+        grid = {}
+        large = []
+        for ti, (_ii, _tri, (x0, y0, x1, y1)) in enumerate(tris):
+            cx0, cx1 = int((x0 - gx0) / cw), int((x1 - gx0) / cw)
+            cy0, cy1 = int((y0 - gy0) / ch), int((y1 - gy0) / ch)
+            if (cx1 - cx0 + 1) * (cy1 - cy0 + 1) > MAX_CELLS:
+                large.append(ti)
+                continue
+            for cx in range(cx0, cx1 + 1):
+                for cy in range(cy0, cy1 + 1):
+                    grid.setdefault((cx, cy), []).append(ti)
+
         bad_islands = set()
-        n = len(island_data)
-        for i in range(n):
-            faces_i, tris_i, (xi0, yi0, xi1, yi1) = island_data[i]
-            for j in range(i + 1, n):
-                faces_j, tris_j, (xj0, yj0, xj1, yj1) = island_data[j]
-                if (xi1 <= xj0 + GEOM_EPS or xj1 <= xi0 + GEOM_EPS or
-                        yi1 <= yj0 + GEOM_EPS or yj1 <= yi0 + GEOM_EPS):
+        tested = set()
+
+        def _scan(a_list, b_list):
+            """So mỗi tam giác a (island chưa bị đánh dấu) với b_list.
+            Dừng sớm ngay khi island của a đã xác định là lỗi."""
+            for ta_i in a_list:
+                ia, tri_a, (ax0, ay0, ax1, ay1) = tris[ta_i]
+                if ia in bad_islands:
                     continue
-                overlap = False
-                for ta in tris_i:
-                    if overlap:
+                for tb_i in b_list:
+                    ib, tri_b, (bx0, by0, bx1, by1) = tris[tb_i]
+                    if ia == ib:
+                        continue
+                    if (ax1 <= bx0 + GEOM_EPS or bx1 <= ax0 + GEOM_EPS or
+                            ay1 <= by0 + GEOM_EPS or by1 <= ay0 + GEOM_EPS):
+                        continue
+                    key = (ta_i, tb_i) if ta_i < tb_i else (tb_i, ta_i)
+                    if key in tested:
+                        continue
+                    tested.add(key)
+                    if _triangle_overlap_2d(tri_a, tri_b):
+                        bad_islands.add(ia)
+                        bad_islands.add(ib)
                         break
-                    for tb in tris_j:
-                        if _triangle_overlap_2d(ta, tb):
-                            overlap = True
-                            break
-                if overlap:
-                    bad_islands.add(i)
-                    bad_islands.add(j)
+
+        for cell in grid.values():
+            if len(cell) > 1:
+                _scan(cell, cell)
+        if large:
+            _scan(large, range(len(tris)))
+            _scan(range(len(tris)), large)
 
         bad_faces = set()
         for idx in bad_islands:
-            bad_faces.update(island_data[idx][0])
+            bad_faces.update(islands[idx])
         return sorted(bad_faces)
     finally:
         if owned:

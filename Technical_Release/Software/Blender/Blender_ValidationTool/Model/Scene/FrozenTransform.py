@@ -155,14 +155,14 @@ def check_and_highlight(objs):
         except RuntimeError:
             pass
 
+    # Sạch hết -> giữ nguyên selection của user, trả {} để Controller báo OK.
+    if not targets:
+        return {}
+
     try:
         bpy.ops.object.select_all(action='DESELECT')
     except RuntimeError:
         pass
-
-    # Sạch hết -> không cần select gì, trả {} để Controller báo OK.
-    if not targets:
-        return {}
 
     # ---- Step 4: select các obj chưa frozen để user tự xử lý ----
     try:

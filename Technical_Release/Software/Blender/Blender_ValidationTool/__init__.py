@@ -1,34 +1,40 @@
 bl_info = {
-    "name": "Validation UI",
+    "name": "PhineasTools Validation",
     "author": "HuangFei",
-    "version": (1, 1),
-    "blender": (4, 0, 0),
+    "version": (2, 0, 0),
+    "blender": (4, 2, 0),
+    "location": "View3D > Sidebar (N) > Validation Tools",
+    "description": "Validate meshes (incl. AI-generated Meshy/Tripo assets) "
+                   "and prepare/export them for Unreal Engine",
     "category": "3D View",
 }
 
-import bpy
+import sys
 import importlib
 
-# ---- Modules ----
-from . import   Config, Status, Properties
-from .Controller import Refresh, RunAll, RunSingle, UnhideHidden, ApplyHistory
-from .Model.Geometry import Concave, LaminaFaces, OverlapVertex
-from .Model.UV import Multi_UVset
-from .Model.Scene import HiddenObject
+import bpy
 
-# Dev hot-reload. Set DEV_MODE = False when shipping.
-# Phải reload các module Model TRƯỚC Config vì Config bind hàm vào dispatch
-# table; nếu Config reload trước, nó nhặt phiên bản cũ của Concave/... rồi
-# cache lại bản cũ vào CHECK_FUNCTIONS / CHECK_HIGHLIGHT_FUNCTIONS.
-DEV_MODE = True
+# ---- Modules ----
+from . import Config, Status, Properties
+from .Controller import (
+    Refresh, RunAll, RunSingle, UnhideHidden, ApplyHistory, Unreal,
+)
+
+# Dev hot-reload: khi bật, mỗi lần reload add-on (F3 > Reload Scripts) sẽ
+# nạp lại toàn bộ module con. Model phải reload TRƯỚC Config vì Config bind
+# hàm vào dispatch table. Để False khi phát hành.
+DEV_MODE = False
 if DEV_MODE:
-    for _m in (Concave, LaminaFaces, OverlapVertex, Multi_UVset, HiddenObject,
-               Config, Status, Properties, UnhideHidden, ApplyHistory,
-               Refresh, RunAll, RunSingle):
+    _pkg = __name__
+    for _name in sorted(n for n in list(sys.modules) if n.startswith(_pkg + ".Model")):
+        importlib.reload(sys.modules[_name])
+    for _m in (Config, Status, Properties, UnhideHidden, ApplyHistory,
+               Refresh, RunAll, RunSingle, Unreal):
         importlib.reload(_m)
 
+
 # =========================================================
-# PANEL
+# PANELS
 # =========================================================
 class VALIDATION_PT_panel(bpy.types.Panel):
     bl_label = "Validation Tools"
@@ -41,12 +47,11 @@ class VALIDATION_PT_panel(bpy.types.Panel):
         layout = self.layout
         props = context.scene.validation
 
-        # Header
         row = layout.row(align=True)
         row.operator("validation.run_all", icon='PLAY')
         row.operator("validation.refresh", icon='FILE_REFRESH')
+        layout.operator("validation.preset_unreal", icon='PRESET')
 
-        # Data-driven: categories and items both come from Config.
         for title, items in Config.CHECKS:
             box = layout.box()
             box.label(text=title)
@@ -56,33 +61,65 @@ class VALIDATION_PT_panel(bpy.types.Panel):
     @staticmethod
     def _draw_item(layout, props, key, label):
         row = layout.row(align=True)
-
         status = getattr(props, f"stt_{key}", Status.STATUS_NONE)
-
         row.prop(props, key, text="")
         row.label(text=label)
         Status.draw_status(row, status)
-
         op = row.operator("validation.run_single", text="", icon='PLAY')
         op.check_name = key
 
 
-# =========================================================
-# REGISTER
-# =========================================================
-# Each module owns its own register/unregister. The UI file only
-# orchestrates the call order.
-_MODULES = (Status, Properties, UnhideHidden, ApplyHistory, Refresh, RunAll, RunSingle)
+class VALIDATION_PT_unreal(bpy.types.Panel):
+    bl_label = "Unreal Export"
+    bl_idname = "VIEW3D_PT_validation_unreal"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = "Validation Tools"
+    bl_parent_id = "VIEW3D_PT_validation_tools"
+
+    def draw(self, context):
+        layout = self.layout
+        props = context.scene.validation
+        layout.operator("validation.prepare_unreal", icon='MODIFIER')
+        layout.prop(props, "export_dir")
+        layout.prop(props, "export_flip_green")
+        layout.operator("validation.export_unreal", icon='EXPORT')
+
+
+class VALIDATION_PT_settings(bpy.types.Panel):
+    bl_label = "Settings"
+    bl_idname = "VIEW3D_PT_validation_settings"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = "Validation Tools"
+    bl_parent_id = "VIEW3D_PT_validation_tools"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        layout = self.layout
+        props = context.scene.validation
+        col = layout.column(align=True)
+        for name in ("tri_budget", "max_uv_sets", "max_tex_size",
+                     "min_size_m", "max_size_m",
+                     "prefix_mesh", "prefix_material", "prefix_texture"):
+            col.prop(props, name)
+
+
+_PANELS = (VALIDATION_PT_panel, VALIDATION_PT_unreal, VALIDATION_PT_settings)
+_MODULES = (Status, Properties, UnhideHidden, ApplyHistory, Refresh,
+            RunAll, RunSingle, Unreal)
 
 
 def register():
     for m in _MODULES:
         m.register()
-    bpy.utils.register_class(VALIDATION_PT_panel)
+    for p in _PANELS:
+        bpy.utils.register_class(p)
 
 
 def unregister():
-    bpy.utils.unregister_class(VALIDATION_PT_panel)
+    for p in reversed(_PANELS):
+        bpy.utils.unregister_class(p)
     for m in reversed(_MODULES):
         m.unregister()
 
