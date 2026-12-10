@@ -102,6 +102,24 @@ def test_ui_operators():
             addon.unregister()
 
 
+def test_output_passes_validation_extras():
+    """Asset sau AI Asset Prep phải qua các check Lightmap UV / UCX / PBR
+    của Blender_ValidationTool."""
+    from Blender_ValidationTool import Config as VConfig
+    with tempfile.TemporaryDirectory() as tmp:
+        glb = os.path.join(tmp, "tripo_Crate.glb")
+        make_sample.build(glb)
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        from Blender_AIAssetPrep import Config
+        from Blender_AIAssetPrep.Core import pipeline
+        obj = pipeline.import_file(glb)
+        pipeline.process_object(obj, Config.get_preset("prop_small"),
+                                out_dir=os.path.join(tmp, "out"))
+        for key in ("uv_lightmap", "scn_collision", "tex_pbr", "uv_multi", "uv_missing"):
+            assert VConfig.CHECK_FUNCTIONS[key](obj) == [], (key, VConfig.CHECK_FUNCTIONS[key](obj))
+
+
 if __name__ == "__main__":
     test_naming(); test_register(); test_batch_end_to_end(); test_ui_operators()
+    test_output_passes_validation_extras()
     print("ALL PASSED")

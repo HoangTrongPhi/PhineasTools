@@ -1,7 +1,7 @@
 bl_info = {
     "name": "PhineasTools Validation",
     "author": "HuangFei",
-    "version": (2, 0, 0),
+    "version": (2, 1, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Validation Tools",
     "description": "Validate meshes (incl. AI-generated Meshy/Tripo assets) "
@@ -88,7 +88,9 @@ class VALIDATION_PT_settings(bpy.types.Panel):
         col = layout.column(align=True)
         for name in ("tri_budget", "max_uv_sets", "max_tex_size",
                      "min_size_m", "max_size_m",
-                     "prefix_mesh", "prefix_material", "prefix_texture"):
+                     "prefix_mesh", "prefix_material", "prefix_texture",
+                     "require_lightmap_uv", "require_collision",
+                     "require_normal_map", "require_orm"):
             col.prop(props, name)
         layout.separator()
         layout.operator("validation.reload_addon", icon='FILE_REFRESH')

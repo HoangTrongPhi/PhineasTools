@@ -204,9 +204,11 @@ def _triangle_overlap_2d(t1, t2, eps=GEOM_EPS):
 # ---------------------------------------------------------------------------
 # Public entry-point (pure check)
 # ---------------------------------------------------------------------------
-def check_object(obj):
+def check_object(obj, uv_index=None):
     """
     Pure check, không có side-effect.
+
+    uv_index: kiểm UV map thứ uv_index (vd 1 = lightmap UV). Mặc định UV active.
 
     Returns
     -------
@@ -231,7 +233,12 @@ def check_object(obj):
 
     try:
         bm.faces.ensure_lookup_table()
-        uv_layer = bm.loops.layers.uv.active
+        if uv_index is None:
+            uv_layer = bm.loops.layers.uv.active
+        elif uv_index < len(bm.loops.layers.uv):
+            uv_layer = bm.loops.layers.uv[uv_index]
+        else:
+            uv_layer = None
         if uv_layer is None:
             return []
 

@@ -46,6 +46,19 @@ def _settings_annotations():
         "max_size_m": P.FloatProperty(
             name="Max Size (m)", default=100.0, min=0.0,
             description="Kích thước lớn nhất của object phải <= giá trị này"),
+        "require_lightmap_uv": P.BoolProperty(
+            name="Require Lightmap UV", default=False,
+            description="Bắt buộc có UV kênh 2 cho lightmap. Tắt nếu dùng Lumen/Nanite "
+                        "hoặc để Unreal tự sinh khi import"),
+        "require_collision": P.BoolProperty(
+            name="Require UCX Collision", default=True,
+            description="Bắt buộc có collision UCX_<Mesh>_NN đi kèm mesh"),
+        "require_normal_map": P.BoolProperty(
+            name="Require Normal Map", default=True,
+            description="Material phải có Normal map"),
+        "require_orm": P.BoolProperty(
+            name="Require ORM", default=True,
+            description="Roughness và Metallic phải lấy từ texture (ORM / MetallicRoughness)"),
         "prefix_mesh": P.StringProperty(name="Mesh Prefix", default="SM_"),
         "prefix_material": P.StringProperty(
             name="Material Prefixes", default="M_,MI_",
