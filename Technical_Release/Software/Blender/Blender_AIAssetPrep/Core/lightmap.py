@@ -20,7 +20,7 @@ def ensure_lightmap_uv(obj, resolution=64):
             layer.name = Config.LIGHTMAP_UV_NAME
         else:
             layer = uvs.new(name=Config.LIGHTMAP_UV_NAME)
-    first = uvs[0]
+    first_name = uvs[0].name
     uvs.active = layer
 
     # Margin ~ 2 texel ở độ phân giải lightmap.
@@ -45,7 +45,10 @@ def ensure_lightmap_uv(obj, resolution=64):
             o.select_set(True)
         view_layer.objects.active = prev_active
 
-    # Kênh 0 vẫn là UV render, kênh 1 là lightmap.
-    uvs.active = first
+    # Edit Mode tạo lại dữ liệu mesh: mọi reference UV layer cũ đã chết,
+    # phải lấy lại theo tên (giữ reference cũ có thể làm Blender crash).
+    uvs = obj.data.uv_layers
+    first = uvs[first_name]
+    uvs.active = first          # kênh 0 vẫn là UV render
     first.active_render = True
-    return layer
+    return uvs[Config.LIGHTMAP_UV_NAME]
