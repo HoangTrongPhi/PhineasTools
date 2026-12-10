@@ -22,7 +22,43 @@ def _build_annotations():
         annotations[f"stt_{key}"] = bpy.props.EnumProperty(
             items=STATUS_ITEMS, default=STATUS_NONE
         )
+    annotations.update(_settings_annotations())
     return annotations
+
+
+def _settings_annotations():
+    """Ngưỡng cấu hình cho các check + tuỳ chọn export Unreal."""
+    P = bpy.props
+    return {
+        "tri_budget": P.IntProperty(
+            name="Triangle Budget", default=100000, min=0,
+            description="Số tam giác tối đa mỗi mesh (0 = không giới hạn). "
+                        "Mesh dùng Nanite có thể đặt 0"),
+        "max_uv_sets": P.IntProperty(
+            name="Max UV Sets", default=1, min=1, max=8,
+            description="Số UV map tối đa. Đặt 2 nếu có lightmap UV riêng"),
+        "max_tex_size": P.IntProperty(
+            name="Max Texture Size", default=4096, min=0,
+            description="Cạnh texture lớn nhất cho phép (0 = không giới hạn)"),
+        "min_size_m": P.FloatProperty(
+            name="Min Size (m)", default=0.01, min=0.0, precision=3,
+            description="Kích thước lớn nhất của object phải >= giá trị này"),
+        "max_size_m": P.FloatProperty(
+            name="Max Size (m)", default=100.0, min=0.0,
+            description="Kích thước lớn nhất của object phải <= giá trị này"),
+        "prefix_mesh": P.StringProperty(name="Mesh Prefix", default="SM_"),
+        "prefix_material": P.StringProperty(
+            name="Material Prefixes", default="M_,MI_",
+            description="Các prefix hợp lệ, cách nhau bằng dấu phẩy"),
+        "prefix_texture": P.StringProperty(name="Texture Prefix", default="T_"),
+        "export_dir": P.StringProperty(
+            name="Export Folder", subtype='DIR_PATH', default="//Unreal_Export/",
+            description="Thư mục ghi file FBX và texture cho Unreal"),
+        "export_flip_green": P.BoolProperty(
+            name="Flip Normal Green (OpenGL -> DirectX)", default=True,
+            description="Asset GLB (Meshy/Tripo) dùng normal map OpenGL; "
+                        "Unreal dùng DirectX. Bật để lật kênh G khi export"),
+    }
 
 
 # Dynamically construct the PropertyGroup. Blender registers properties

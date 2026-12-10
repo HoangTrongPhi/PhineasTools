@@ -105,6 +105,11 @@ def check_object(obj):
         issues.append("rotation")
     if not _is_one(obj.scale):
         issues.append("scale")
+    # Asset import từ GLB/Sketchfab hay nằm dưới các Empty cha có transform
+    # (vd xoay trục Y-up). Local transform sạch nhưng world thì không ->
+    # Unreal nhận mesh lệch. Báo khi object còn parent.
+    if obj.parent is not None:
+        issues.append(f"parented to '{obj.parent.name}'")
     return issues
 
 
@@ -155,14 +160,14 @@ def check_and_highlight(objs):
         except RuntimeError:
             pass
 
+    # Sạch hết -> giữ nguyên selection của user, trả {} để Controller báo OK.
+    if not targets:
+        return {}
+
     try:
         bpy.ops.object.select_all(action='DESELECT')
     except RuntimeError:
         pass
-
-    # Sạch hết -> không cần select gì, trả {} để Controller báo OK.
-    if not targets:
-        return {}
 
     # ---- Step 4: select các obj chưa frozen để user tự xử lý ----
     try:

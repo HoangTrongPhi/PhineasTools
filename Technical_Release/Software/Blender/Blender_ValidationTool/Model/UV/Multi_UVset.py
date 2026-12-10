@@ -28,15 +28,20 @@ def check_object(obj):
     if obj is None or obj.type != 'MESH' or obj.data is None:
         return None
 
+    # Ngưỡng lấy từ panel Settings (mặc định UV_MAP_NUM). Unreal dùng UV0
+    # cho texture, UV1 cho lightmap -> nâng lên 2 nếu tự làm lightmap UV.
+    from .._util import setting
+    limit = max(1, int(setting("max_uv_sets", UV_MAP_NUM)))
+
     uv_layers = obj.data.uv_layers
     n = len(uv_layers)
-    if n <= UV_MAP_NUM:
+    if n <= limit:
         return []
 
     # Trả về index của các UV layer dư để khớp signature list[int]
-    # với các check khác. Số phần tử = n - UV_MAP_NUM cũng chính là
+    # với các check khác. Số phần tử = n - limit cũng chính là
     # "số UV thừa" hiển thị trong report.
-    return list(range(UV_MAP_NUM, n))
+    return list(range(limit, n))
 
 
 # ===========================================================================

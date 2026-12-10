@@ -9,81 +9,108 @@
 # UI, Properties, RunAll, RunSingle, Refresh will all pick it up automatically.
 
 # ---- Model imports for dispatch table ----
-from .Model.Geometry import Concave, LaminaFaces, OverlapVertex
-from .Model.UV import Multi_UVset, OverlapUV
-from .Model.Scene import History, FrozenTransform, HiddenObject
+from .Model.Geometry import (
+    Concave, LaminaFaces, OverlapVertex,
+    NonManifold, Degenerate, LooseGeometry, FlippedNormals, PolyBudget,
+)
+from .Model.UV import Multi_UVset, OverlapUV, MissingUV, UVOutRange
+from .Model.Texture import MissingTexture, UnusedMaterial, TextureSize, ColorSpace
+from .Model.Scene import (
+    History, FrozenTransform, HiddenObject, PivotBase, RealScale,
+)
+from .Model.Naming import NamingConvention, DefaultName
 
 # ---- Check catalog ----
 # Structure: [ (category_title, [ (prop_key, display_label), ... ]) , ... ]
 CHECKS = [
     ("Geometry", [
-        ("geo_concave",     "Concave Faces"),
-        ("geo_lamina",      "Lamina Faces"),
-        ("geo_overlapvertex","Overlap Vertex"),
-#        ("geo_nonmanifold", "Non Manifold"),
-#        ("geo_zeroedge",    "Zero Edge"),
+        ("geo_concave",       "Concave Faces"),
+        ("geo_lamina",        "Lamina Faces"),
+        ("geo_overlapvertex", "Overlap Vertex"),
+        ("geo_nonmanifold",   "Non Manifold"),
+        ("geo_degenerate",    "Zero Area / Zero Edge"),
+        ("geo_loose",         "Loose Geometry"),
+        ("geo_normals",       "Flipped Normals"),
+        ("geo_budget",        "Triangle Budget"),
     ]),
     ("UV", [
-#        ("uv_missing",  "Missing UV"),
+        ("uv_missing",  "Missing UV"),
         ("uv_multi",    "Multiple UV Sets"),
         ("uv_overlap",  "Overlap UV"),
-#        ("uv_inverted", "Inverted UV"),
-#        ("uv_out",      "UV Out of Range"),
-#        ("uv_setname",  "UV Set Name"),
+        ("uv_out",      "UV Out of Range"),
     ]),
     ("Texture", [
-#        ("tex_missing",  "Missing Textures"),
-        ("tex_invalid",  "Invalid Texture Path"),
-        ("tex_unused",   "Unused Materials"),
-#        ("tex_colorset", "Color Set"),
+        ("tex_invalid",    "Missing / Invalid Texture"),
+        ("tex_unused",     "Unused / Empty Materials"),
+        ("tex_size",       "Texture Size (Power of 2)"),
+        ("tex_colorspace", "Texture Color Space"),
     ]),
     ("Scene", [
-#        ("scn_empty",   "Empty Transform"),
         ("scn_hidden",  "Hidden Objects"),
         ("scn_frozen",  "Frozen Transform"),
         ("scn_history", "History"),
+        ("scn_pivot",   "Pivot Bottom-Center"),
+        ("scn_scale",   "Units & Real Scale"),
     ]),
     ("Naming", [
-#        ("name_default",    "Default Name"),
-#        ("name_duplicate",  "Duplicate Name"),
-        ("name_convention", "Naming Convention"),
+        ("name_default",    "Default Name"),
+        ("name_convention", "Naming Convention (UE)"),
     ]),
 ]
 
 
 # ---- Dispatch table: prop_key -> check function ----
 # Dùng cho RunAll / batch / report. Không side-effect lên viewport.
-CHECK_FUNCTIONS = {
-    "geo_concave": Concave.check_object,
-    "geo_lamina": LaminaFaces.check_object,
-    "geo_overlapvertex": OverlapVertex.check_object,
+_MODULES = {
+    "geo_concave": Concave,
+    "geo_lamina": LaminaFaces,
+    "geo_overlapvertex": OverlapVertex,
+    "geo_nonmanifold": NonManifold,
+    "geo_degenerate": Degenerate,
+    "geo_loose": LooseGeometry,
+    "geo_normals": FlippedNormals,
+    "geo_budget": PolyBudget,
 
-    "uv_multi": Multi_UVset.check_object,
-    "uv_overlap": OverlapUV.check_object,
+    "uv_missing": MissingUV,
+    "uv_multi": Multi_UVset,
+    "uv_overlap": OverlapUV,
+    "uv_out": UVOutRange,
 
-    "scn_history": History.check_object,
-    "scn_frozen": FrozenTransform.check_object,
-    "scn_hidden": HiddenObject.check_object,
+    "tex_invalid": MissingTexture,
+    "tex_unused": UnusedMaterial,
+    "tex_size": TextureSize,
+    "tex_colorspace": ColorSpace,
 
-    # "geo_nonmanifold": NonManifold.check_object,
-    # ...
+    "scn_hidden": HiddenObject,
+    "scn_frozen": FrozenTransform,
+    "scn_history": History,
+    "scn_pivot": PivotBase,
+    "scn_scale": RealScale,
+
+    "name_default": DefaultName,
+    "name_convention": NamingConvention,
 }
+
+CHECK_FUNCTIONS = {k: m.check_object for k, m in _MODULES.items()}
+
 # ---- Dispatch table: prop_key -> highlight workflow function ----
 # Dùng cho RunSingle / button "Run Check" trên UI. Có side-effect:
-# vào Edit Mode, hide convex, đăng ký Tab watcher.
-# Key nào không có ở đây -> fallback về CHECK_FUNCTIONS (chỉ check, không highlight).
+# vào Edit Mode / select phần lỗi.
 CHECK_HIGHLIGHT_FUNCTIONS = {
-    "geo_concave": Concave.check_and_highlight,
-    "geo_lamina": LaminaFaces.check_and_highlight,
-    "geo_overlapvertex": OverlapVertex.check_and_highlight,
-
-    "uv_multi": Multi_UVset.check_and_highlight,
-    "uv_overlap": OverlapUV.check_and_highlight,
-
-    "scn_history": History.check_and_highlight,
-    "scn_frozen": FrozenTransform.check_and_highlight,
-    "scn_hidden": HiddenObject.check_and_highlight,
+    k: m.check_and_highlight for k, m in _MODULES.items()
+    if hasattr(m, "check_and_highlight")
 }
+
+# ---- Preset: các check nên bật cho asset AI (Meshy/Tripo/...) -> Unreal ----
+# Concave / Lamina bỏ ra vì asset AI luôn là tam giác (concave vô nghĩa).
+UNREAL_AI_PRESET = [
+    "geo_overlapvertex", "geo_nonmanifold", "geo_degenerate", "geo_loose",
+    "geo_normals", "geo_budget",
+    "uv_missing", "uv_multi", "uv_overlap", "uv_out",
+    "tex_invalid", "tex_unused", "tex_size", "tex_colorspace",
+    "scn_hidden", "scn_frozen", "scn_history", "scn_pivot", "scn_scale",
+    "name_default", "name_convention",
+]
 
 # ---- Helpers ----
 def iter_checks():
