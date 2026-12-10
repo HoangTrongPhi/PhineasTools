@@ -1,3 +1,6 @@
 ﻿.idea
 .venv
 __pycache__
+
+# Blender add-on build output
+Technical_Release/Software/Blender/dist/
