@@ -39,6 +39,20 @@ Lần đầu, vào **Edit > Preferences > Add-ons** và bật **PhineasTools Val
 6. Chạy lại **Run All**. Những lỗi còn lại cần xử lý tay: triangle budget (decimate hoặc retopo), kích thước texture, overlap UV, tỉ lệ thật.
 7. Chọn **Export Folder** rồi bấm **Export FBX for Unreal**. Tool xuất mỗi mesh thành một file `SM_<name>.fbx`, còn texture PNG nằm trong `Textures/`. Normal map được lật kênh G (OpenGL sang DirectX) nếu bạn bật tuỳ chọn đó.
 
+## Chạy headless (batch, Poseidon)
+
+`headless_validate.py` chạy các check trên một file mà không mở giao diện Blender, và ghi kết quả ra JSON:
+```
+blender -b --factory-startup --python Blender_ValidationTool/headless_validate.py -- ^
+    --input D:/AI_Assets/SM_Chair.fbx --report D:/AI_Assets/SM_Chair.validation.json ^
+    --checks unreal_ai --set tri_budget=20000 --strict
+```
+- `--input`: `.fbx`, `.glb`, `.gltf`, `.obj` hoặc `.blend`. File gốc không bị sửa.
+- `--checks`: `unreal_ai` (mặc định, giống nút Unreal AI Preset), `all`, hoặc danh sách key như `geo_budget,uv_missing`.
+- `--set KEY=VALUE`: ghi đè ngưỡng trong Settings (`tri_budget`, `max_uv_sets`, `max_tex_size`, `min_size_m`, `max_size_m`, các prefix).
+- Exit code: 0 khi chạy xong, 1 khi có lỗi asset và bật `--strict`, 2 khi không đọc được file hoặc sai tham số.
+- stdout có dòng `PP_PROGRESS` (tiến độ) và `PP_PROBLEM` (mỗi lỗi một dòng) để Poseidon đọc. Trong Poseidon, dùng bước recipe `blenderScript` với `"args": ["--input", "{file}", "--report", "{report}"]`.
+
 ## Danh sách check
 
 | Nhóm | Check | Ý nghĩa |
@@ -74,4 +88,5 @@ Chạy test không cần mở Blender:
 ```
 pip install bpy
 python Technical_Release/Software/Blender/tests/test_validation.py
+python Technical_Release/Software/Blender/tests/test_headless_validate.py
 ```
