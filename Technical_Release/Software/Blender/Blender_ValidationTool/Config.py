@@ -13,10 +13,10 @@ from .Model.Geometry import (
     Concave, LaminaFaces, OverlapVertex,
     NonManifold, Degenerate, LooseGeometry, FlippedNormals, PolyBudget,
 )
-from .Model.UV import Multi_UVset, OverlapUV, MissingUV, UVOutRange
-from .Model.Texture import MissingTexture, UnusedMaterial, TextureSize, ColorSpace
+from .Model.UV import Multi_UVset, OverlapUV, MissingUV, UVOutRange, LightmapUV
+from .Model.Texture import MissingTexture, UnusedMaterial, TextureSize, ColorSpace, PBRMaps
 from .Model.Scene import (
-    History, FrozenTransform, HiddenObject, PivotBase, RealScale,
+    History, FrozenTransform, HiddenObject, PivotBase, RealScale, Collision,
 )
 from .Model.Naming import NamingConvention, DefaultName
 
@@ -38,12 +38,14 @@ CHECKS = [
         ("uv_multi",    "Multiple UV Sets"),
         ("uv_overlap",  "Overlap UV"),
         ("uv_out",      "UV Out of Range"),
+        ("uv_lightmap", "Lightmap UV (Channel 2)"),
     ]),
     ("Texture", [
         ("tex_invalid",    "Missing / Invalid Texture"),
         ("tex_unused",     "Unused / Empty Materials"),
         ("tex_size",       "Texture Size (Power of 2)"),
         ("tex_colorspace", "Texture Color Space"),
+        ("tex_pbr",        "BaseColor / Normal / ORM"),
     ]),
     ("Scene", [
         ("scn_hidden",  "Hidden Objects"),
@@ -51,6 +53,7 @@ CHECKS = [
         ("scn_history", "History"),
         ("scn_pivot",   "Pivot Bottom-Center"),
         ("scn_scale",   "Units & Real Scale"),
+        ("scn_collision", "UCX Collision"),
     ]),
     ("Naming", [
         ("name_default",    "Default Name"),
@@ -75,17 +78,20 @@ _MODULES = {
     "uv_multi": Multi_UVset,
     "uv_overlap": OverlapUV,
     "uv_out": UVOutRange,
+    "uv_lightmap": LightmapUV,
 
     "tex_invalid": MissingTexture,
     "tex_unused": UnusedMaterial,
     "tex_size": TextureSize,
     "tex_colorspace": ColorSpace,
+    "tex_pbr": PBRMaps,
 
     "scn_hidden": HiddenObject,
     "scn_frozen": FrozenTransform,
     "scn_history": History,
     "scn_pivot": PivotBase,
     "scn_scale": RealScale,
+    "scn_collision": Collision,
 
     "name_default": DefaultName,
     "name_convention": NamingConvention,
@@ -106,9 +112,10 @@ CHECK_HIGHLIGHT_FUNCTIONS = {
 UNREAL_AI_PRESET = [
     "geo_overlapvertex", "geo_nonmanifold", "geo_degenerate", "geo_loose",
     "geo_normals", "geo_budget",
-    "uv_missing", "uv_multi", "uv_overlap", "uv_out",
-    "tex_invalid", "tex_unused", "tex_size", "tex_colorspace",
+    "uv_missing", "uv_multi", "uv_overlap", "uv_out", "uv_lightmap",
+    "tex_invalid", "tex_unused", "tex_size", "tex_colorspace", "tex_pbr",
     "scn_hidden", "scn_frozen", "scn_history", "scn_pivot", "scn_scale",
+    "scn_collision",
     "name_default", "name_convention",
 ]
 

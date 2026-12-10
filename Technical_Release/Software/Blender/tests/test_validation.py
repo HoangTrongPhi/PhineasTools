@@ -326,6 +326,85 @@ def make_ai_like_asset():
     return obj
 
 
+class TestEngineReadyExtras(Base):
+    """Lightmap UV, UCX collision, BaseColor/Normal/ORM."""
+
+    def test_lightmap_optional_by_default(self):
+        obj = cube()
+        self.assertEqual(check("uv_lightmap", obj), [])
+
+    def test_lightmap_required(self):
+        obj = cube()
+        bpy.context.scene.validation.require_lightmap_uv = True
+        try:
+            self.assertTrue(check("uv_lightmap", obj))
+        finally:
+            bpy.context.scene.validation.require_lightmap_uv = False
+
+    def test_lightmap_overlap(self):
+        obj = cube()
+        obj.data.uv_layers.new(name="LightmapUV")  # mọi face chồng ở 0-1
+        lm = obj.data.uv_layers[1]
+        for i, loop in enumerate(obj.data.loops):
+            lm.data[i].uv = [(0, 0), (1, 0), (1, 1), (0, 1)][i % 4]
+        self.assertTrue(check("uv_lightmap", obj))
+        # UV kênh 2 tên LightmapUV không bị tính là UV thừa.
+        self.assertEqual(check("uv_multi", obj), [])
+
+    def test_collision_required(self):
+        obj = cube()
+        self.assertTrue(check("scn_collision", obj))
+
+    def test_collision_convex_ok(self):
+        obj = cube()
+        col = cube("UCX_SM_Box_00", size=1.1)
+        self.assertEqual(check("scn_collision", obj), [])
+        self.assertEqual(check("scn_collision", col), [])
+
+    def test_collision_concave(self):
+        obj = cube()
+        col = cube("UCX_SM_Box_00")
+        bm = bmesh.new()
+        bm.from_mesh(col.data)
+        bm.verts.ensure_lookup_table()
+        # Đẩy 1 mặt vào trong -> lõm.
+        top = [v for v in bm.verts if v.co.z > 0]
+        bmesh.ops.translate(bm, verts=top, vec=(0, 0, -0.2))
+        bmesh.ops.subdivide_edges(bm, edges=bm.edges, cuts=1, use_grid_fill=True)
+        center = [v for v in bm.verts if v.co.z > 0 and abs(v.co.x) < 1e-6 and abs(v.co.y) < 1e-6]
+        bmesh.ops.translate(bm, verts=center, vec=(0, 0, -0.5))
+        bm.to_mesh(col.data)
+        bm.free()
+        self.assertTrue(any("not convex" in m for m in check("scn_collision", obj)))
+
+    def test_pbr_missing(self):
+        obj = cube()
+        img = bpy.data.images.new("T_Box_BaseColor", 8, 8)
+        add_material(obj, image=img)
+        issues = check("tex_pbr", obj)
+        self.assertTrue(any("Normal" in m for m in issues))
+        self.assertTrue(any("Roughness" in m for m in issues))
+        self.assertFalse(any("BaseColor" in m for m in issues))
+
+    def test_pbr_complete(self):
+        obj = cube()
+        mat = add_material(obj, image=bpy.data.images.new("T_Box_BaseColor", 8, 8))
+        nt = mat.node_tree
+        bsdf = nt.nodes.get("Principled BSDF")
+        nm_tex = nt.nodes.new("ShaderNodeTexImage")
+        nm_tex.image = bpy.data.images.new("T_Box_Normal", 8, 8)
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nt.links.new(nm_tex.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+        orm = nt.nodes.new("ShaderNodeTexImage")
+        orm.image = bpy.data.images.new("T_Box_ORM", 8, 8)
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(orm.outputs["Color"], sep.inputs[0])
+        nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
+        nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
+        self.assertEqual(check("tex_pbr", obj), [])
+
+
 class TestUnrealPipeline(Base):
     def run_all(self):
         bpy.ops.validation.run_all()

@@ -34,6 +34,11 @@ def check_object(obj):
     limit = max(1, int(setting("max_uv_sets", UV_MAP_NUM)))
 
     uv_layers = obj.data.uv_layers
+    # UV kênh 2 tên "LightmapUV" (do AI Asset Prep tạo) là lightmap hợp lệ,
+    # không tính là UV thừa.
+    if (setting("require_lightmap_uv", False) or
+            (len(uv_layers) >= 2 and uv_layers[1].name == "LightmapUV")):
+        limit = max(limit, 2)
     n = len(uv_layers)
     if n <= limit:
         return []
